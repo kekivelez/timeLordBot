@@ -16,6 +16,29 @@
 
 ## Learnings
 
+### Channel Filtering Implementation (2026-03-26)
+
+**Status:** SUCCESS — Feature implemented and documented
+
+**Approach:**
+- Environment variable `CHANNEL_IDS` for comma-separated Discord channel ID whitelist
+- Parsing: `process.env.CHANNEL_IDS?.split(',').map(id => id.trim()).filter(Boolean)` with fallback to empty array
+- Backward compatible: empty/unset = monitor all channels
+- Filter check: early return pattern in messageCreate handler
+
+**Files Modified:**
+- `.env.example` - Added CHANNEL_IDS documentation
+- `src/index.js` - Parsing, filtering logic, startup logging
+- `README.md` - Configuration instructions for getting channel IDs
+
+**Key Decisions:**
+- Environment-based config (follows DISCORD_TOKEN pattern)
+- No external dependencies
+- Discord.js cache used for channel name resolution
+- Startup logging shows channel names when cached, falls back to IDs
+
+---
+
 ### Time Parser Implementation (2026-03-26)
 - Built regex-based time parser with 6 distinct patterns for maximum flexibility
 - Pattern matching order matters: most specific patterns first (HH:MM before HH)

@@ -1,5 +1,54 @@
 # Decisions
 
+## Channel Filtering via Environment Variable
+
+**Date:** 2026-03-26  
+**Author:** Fry (Backend Dev)  
+**Status:** Implemented
+
+### Decision
+
+Implement channel filtering using CHANNEL_IDS environment variable (comma-separated Discord channel IDs) to restrict bot monitoring to specific channels.
+
+### Context
+
+Bot originally monitored ALL channels. Feature request: allow operators to whitelist specific channels.
+
+### Rationale
+
+- **Simplicity:** No database needed for a simple whitelist
+- **Environment-based:** Follows existing pattern (DISCORD_TOKEN already in .env)
+- **Backward Compatible:** Empty/unset = monitor ALL channels (existing behavior)
+- **No Code Deps:** Uses built-in Discord.js channel cache for name resolution
+
+### Implementation Details
+
+- **Env Var:** `CHANNEL_IDS` - comma-separated list (e.g., "123456,789012,345678")
+- **Parsing:** `process.env.CHANNEL_IDS?.split(',').map(id => id.trim()).filter(Boolean)` with fallback to empty array
+- **Filter Location:** Early return in messageCreate handler after bot/author checks
+- **Startup Logging:** Shows channel names when available in cache, falls back to IDs if not cached yet
+
+### Files Modified
+
+- `.env.example` - Added CHANNEL_IDS with documentation
+- `src/index.js` - Added parsing, filtering logic, and startup logging
+- `README.md` - Added instructions for getting channel IDs and configuration
+
+### Trade-offs
+
+**Pros:**
+- Zero external dependencies
+- Simple configuration via .env
+- Backward compatible
+- Fast filter check (early return)
+
+**Cons:**
+- No dynamic reconfiguration (requires bot restart)
+- Manual channel ID lookup required
+- No exclusion list (only whitelist support)
+
+---
+
 ## Regex-Based Time Parsing Architecture
 
 **Date:** 2026-03-26  

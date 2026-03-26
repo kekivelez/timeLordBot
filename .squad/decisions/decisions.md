@@ -59,3 +59,50 @@ Each match tracks its text position. Later patterns skip overlapping regions to 
 If users request natural language date parsing, consider:
 - Adding `chrono-node` for date parsing while keeping regex for times
 - Hybrid approach: regex for simple cases, NLP library for complex ones
+
+## Date Context Propagation Fix
+
+**Date:** 2026-03-26  
+**Author:** Fry (Backend Dev)  
+**Status:** Implemented
+
+### Decision
+
+Implement hybrid parsing to propagate date contexts to multiple times in the same message.
+
+### Context
+
+Date parsing wasn't propagating to subsequent times:
+- "March 28 at 12 and 18 utc" only matched March 28 for the first time (12), not the second (18)
+- "tomorrow at 12, 15, and 20 utc" only matched tomorrow for 2 of 3 times
+- "January 1 at midnight" was using time-only inference instead of the explicit date
+
+### Solution
+
+Implemented a 5-step hybrid parsing approach:
+
+1. **Extract Date Contexts**: First pass identifies date mentions (month+day, "tomorrow", "next friday") and their text positions
+2. **Match Explicit Date+Time Combos**: Pattern match "March 28 at 17 utc" style expressions to preserve full original text
+3. **Match Standalone Times**: Pattern match times like "at 18 utc", "and 20 utc", comma-separated times
+4. **Apply Date Context**: For standalone times, apply the most recent date context that appears before them in the text
+5. **Skip Overlaps**: If a standalone time was already matched as part of an explicit combo, skip it
+
+### Impact
+
+- All 81 tests pass (43 original + 38 new)
+- Date contexts now propagate naturally to subsequent times
+- Original text preservation maintained for explicit date+time combos
+- Midnight with dates correctly uses the date-aware path instead of today/tomorrow inference
+
+### Trade-offs
+
+**Pros:**
+- Natural and intuitive behavior for users
+- Maintains backward compatibility
+- No additional dependencies
+- Comprehensive test coverage
+
+**Cons:**
+- Increased parsing complexity (5-step process vs. simple regex)
+- May need refinement if date context precedence rules change
+- Potential ambiguity in complex multi-date messages

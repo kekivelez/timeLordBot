@@ -25,6 +25,37 @@
 - Handles complex cases like comma-separated times ("16, 18, and 22 utc")
 - Supports multiple formats: "12 utc", "19:30 UTC", "at 20", "3pm utc", "midnight"
 
+### Date Context Propagation Enhancement (2026-03-26)
+
+**Build Status:** SUCCESS — All 81 tests passing (43 original + 38 new)
+
+**Date parsing now supports:**
+- Explicit month+day: "March 28 at 17 utc", "Mar 28th at 12:30"
+- Tomorrow/today: "tomorrow at 3pm", "today at 17 utc"
+- Next weekday: "next friday at 20", "next monday at 12 utc"
+- Numeric dates: "on 3/28 at 12 utc" (M/D format for US context)
+- Date context propagation: "March 28 at 12 and 18 utc" applies date to both times
+
+**Hybrid parsing approach:**
+- Extract date contexts and track positions
+- Match explicit date+time combos first (before time-only patterns)
+- Match standalone times
+- Apply most recent date context to standalone times
+- Skip overlaps to avoid re-matching
+
+**Key implementation decisions:**
+- Pattern ordering is critical: date+time patterns placed first to avoid partial matching
+- Year inference: past month+day dates roll to next year
+- Weekday resolution: "next {weekday}" always finds next occurrence (1-7 days ahead)
+- Smart inference respected: "today at X" skips tomorrow rollover (honors user intent)
+- Midnight + explicit date uses date-aware path instead of today/tomorrow inference
+
+**Test results:**
+- 81 total tests: 81 passing, 0 failing
+- 43 original tests: ✅ All passing (zero regression)
+- 38 new date parsing tests: ✅ All passing
+- Full coverage: all date formats, edge cases, negative patterns
+
 ### Project Structure
 - **src/index.js**: Main Discord bot with message handler
 - **src/timeParser.js**: Core parsing logic (pure function, testable)
@@ -53,3 +84,28 @@
 - Parser module integrates seamlessly with 100% test pass rate
 - Regex patterns handle complex cases: overlaps, comma-separated times, AM/PM formats
 - Ready for Azure B-series VPS deployment pending Discord API configuration
+
+### Explicit Date Parsing Enhancement (2026-03-26)
+
+**Build Status:** SUCCESS — All 43 existing tests still passing
+
+**New features added:**
+- Added 5 new date+time pattern types that process BEFORE time-only patterns
+- Supports month-based dates: "March 28 at 17 utc", "Mar 28th at 17:30"
+- Supports relative dates: "tomorrow at 3pm", "today at 17 utc"
+- Supports weekday resolution: "next friday at 20", "next monday at 12 utc"
+- Supports numeric dates: "on 3/28 at 12 utc" (M/D format for US context)
+- All date patterns support both 24-hour and AM/PM time formats
+
+**Implementation approach:**
+- Date+time patterns placed first in pattern array to avoid partial matching by time-only patterns
+- Refactored `parseTimeMatch()` to handle both date+time and time-only types
+- Smart year inference: if month+day+time has passed, roll to next year
+- Weekday resolution: "next {weekday}" always finds next occurrence (1-7 days ahead)
+- Explicit "today" skips the usual smart inference (no tomorrow rollover)
+- Preserved backward compatibility: all 43 existing tests pass unchanged
+
+**Key learnings:**
+- Pattern ordering is CRITICAL: date+time must come before time-only to prevent the time portion from being matched independently
+- Different date formats need different inference rules: explicit dates use year rollover, relative dates like "tomorrow" are straightforward
+- "today at X" should NOT apply smart inference — users who say "today" mean today, even if the time passed

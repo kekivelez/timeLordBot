@@ -25,6 +25,8 @@ export function parseTimesFromMessage(text, now = new Date()) {
     { pattern: /\btoday\b/gi, type: 'today' },
     // "next friday" / "next monday"
     { pattern: /\bnext\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi, type: 'next_weekday' },
+    // Bare weekday: "monday", "friday", "mon", "fri" (without "next" prefix)
+    { pattern: /(?<!\bnext\s)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\b/gi, type: 'bare_weekday' },
   ];
   
   // Extract date contexts
@@ -61,6 +63,8 @@ export function parseTimesFromMessage(text, now = new Date()) {
     { pattern: /\btoday\s+at\s+(\d{1,2})(?::(\d{2}))?\s*(?:(am|pm)(?:\s+utc)?|utc)?\b/gi, type: 'today_time' },
     // "next friday at 20" / "next monday at 12 utc"
     { pattern: /\bnext\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\s+at\s+(\d{1,2})(?::(\d{2}))?\s*(?:(am|pm)(?:\s+utc)?|utc)?\b/gi, type: 'next_weekday_time' },
+    // Bare weekday: "monday at 15 utc" / "friday at 3pm" / "wednesday 14:30 utc" (without "next" prefix)
+    { pattern: /(?<!\bnext\s)\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(?:(am|pm)(?:\s+utc)?|utc)?\b/gi, type: 'bare_weekday_time' },
   ];
   
   // Match explicit date+time combos first
@@ -317,6 +321,46 @@ function parseExplicitDateTime(match, now, type) {
     
     targetDate.setUTCDate(targetDate.getUTCDate() + daysUntilTarget);
   }
+  else if (type === 'bare_weekday_time') {
+    // "monday at 15 utc" — bare weekday without "next"
+    const weekdayStr = match[1].toLowerCase();
+    const hour = parseInt(match[2], 10);
+    const minute = match[3] ? parseInt(match[3], 10) : 0;
+    const meridiem = match[4];
+
+    const hours = meridiem ? convertTo24Hour(hour, meridiem) : hour;
+    const minutes = minute;
+
+    if (hours < 0 || hours > 23 || minutes < 0 || minutes > 59) {
+      return null;
+    }
+
+    const weekdayMap = {
+      sunday: 0, sun: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, wednesday: 3, wed: 3,
+      thursday: 4, thu: 4, friday: 5, fri: 5, saturday: 6, sat: 6
+    };
+
+    const targetWeekday = weekdayMap[weekdayStr];
+    if (targetWeekday === undefined) return null;
+
+    targetDate = new Date(now);
+    targetDate.setUTCHours(hours, minutes, 0, 0);
+
+    const currentWeekday = now.getUTCDay();
+    if (currentWeekday === targetWeekday) {
+      // Same weekday: use today if time hasn't passed, otherwise next week
+      if (targetDate <= now) {
+        targetDate.setUTCDate(targetDate.getUTCDate() + 7);
+      }
+    } else {
+      // Different weekday: find next occurrence
+      let daysUntilTarget = targetWeekday - currentWeekday;
+      if (daysUntilTarget <= 0) {
+        daysUntilTarget += 7;
+      }
+      targetDate.setUTCDate(targetDate.getUTCDate() + daysUntilTarget);
+    }
+  }
   else {
     return null;
   }
@@ -439,6 +483,36 @@ function parseDateContext(match, now, type) {
 
     return {
       type: 'next_weekday',
+      year: targetDate.getUTCFullYear(),
+      month: targetDate.getUTCMonth(),
+      day: targetDate.getUTCDate()
+    };
+  }
+  else if (type === 'bare_weekday') {
+    const weekdayStr = match[1].toLowerCase();
+    const weekdayMap = {
+      sunday: 0, sun: 0, monday: 1, mon: 1, tuesday: 2, tue: 2, wednesday: 3, wed: 3,
+      thursday: 4, thu: 4, friday: 5, fri: 5, saturday: 6, sat: 6
+    };
+
+    const targetWeekday = weekdayMap[weekdayStr];
+    if (targetWeekday === undefined) return null;
+
+    const targetDate = new Date(now);
+    const currentWeekday = now.getUTCDay();
+
+    if (currentWeekday === targetWeekday) {
+      // Same weekday — use today (time check happens at time-match level)
+    } else {
+      let daysUntilTarget = targetWeekday - currentWeekday;
+      if (daysUntilTarget <= 0) {
+        daysUntilTarget += 7;
+      }
+      targetDate.setUTCDate(targetDate.getUTCDate() + daysUntilTarget);
+    }
+
+    return {
+      type: 'bare_weekday',
       year: targetDate.getUTCFullYear(),
       month: targetDate.getUTCMonth(),
       day: targetDate.getUTCDate()

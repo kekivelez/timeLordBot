@@ -635,4 +635,99 @@ describe('timeParser', () => {
       });
     });
   });
+
+  describe('Bare weekday parsing', () => {
+    // fixedNow is Thursday, March 26, 2026 at 15:00 UTC
+    // Bare weekday (without "next") should resolve to the nearest future occurrence:
+    //   - If the weekday is later this week and time hasn't passed → this week
+    //   - If the weekday is today but time has passed → next week
+    //   - If the weekday is today and time hasn't passed → today
+
+    it('should parse "monday at 15 utc" → next Monday March 30', () => {
+      const result = parseTimesFromMessage('monday at 15 utc', fixedNow);
+      expect(result).toHaveLength(1);
+      expect(result[0].original).toMatch(/monday at 15 utc/i);
+      // Monday is 4 days after Thursday → March 30, 2026
+      expect(result[0].unix).toBe(new Date('2026-03-30T15:00:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse "tuesday at 10 utc" → next Tuesday March 31', () => {
+      const result = parseTimesFromMessage('tuesday at 10 utc', fixedNow);
+      expect(result).toHaveLength(1);
+      expect(result[0].original).toMatch(/tuesday at 10 utc/i);
+      // Tuesday is 5 days after Thursday → March 31, 2026
+      expect(result[0].unix).toBe(new Date('2026-03-31T10:00:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse "friday at 20 utc" → tomorrow Friday March 27', () => {
+      const result = parseTimesFromMessage('friday at 20 utc', fixedNow);
+      expect(result).toHaveLength(1);
+      expect(result[0].original).toMatch(/friday at 20 utc/i);
+      // Friday is 1 day after Thursday → March 27, 2026
+      expect(result[0].unix).toBe(new Date('2026-03-27T20:00:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse "thursday at 12 utc" → next Thursday April 2 (time already passed today)', () => {
+      const result = parseTimesFromMessage('thursday at 12 utc', fixedNow);
+      expect(result).toHaveLength(1);
+      expect(result[0].original).toMatch(/thursday at 12 utc/i);
+      // Thursday is today, but 12:00 < 15:00 (now), so it's in the past → next Thursday April 2
+      expect(result[0].unix).toBe(new Date('2026-04-02T12:00:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse "thursday at 18 utc" → today Thursday March 26 (time hasn\'t passed)', () => {
+      const result = parseTimesFromMessage('thursday at 18 utc', fixedNow);
+      expect(result).toHaveLength(1);
+      expect(result[0].original).toMatch(/thursday at 18 utc/i);
+      // Thursday is today, 18:00 > 15:00 (now), so it's still today
+      expect(result[0].unix).toBe(new Date('2026-03-26T18:00:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse "sunday at 9 utc" → Sunday March 29', () => {
+      const result = parseTimesFromMessage('sunday at 9 utc', fixedNow);
+      expect(result).toHaveLength(1);
+      expect(result[0].original).toMatch(/sunday at 9 utc/i);
+      // Sunday is 3 days after Thursday → March 29, 2026
+      expect(result[0].unix).toBe(new Date('2026-03-29T09:00:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse "wednesday 14:30 utc" → next Wednesday April 1', () => {
+      const result = parseTimesFromMessage('wednesday 14:30 utc', fixedNow);
+      expect(result).toHaveLength(1);
+      // Wednesday is 6 days after Thursday → April 1, 2026
+      expect(result[0].unix).toBe(new Date('2026-04-01T14:30:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse multiple bare weekdays: "monday at 15 utc and friday at 20 utc"', () => {
+      const result = parseTimesFromMessage('monday at 15 utc and friday at 20 utc', fixedNow);
+      expect(result).toHaveLength(2);
+      // First: Friday March 27 at 20:00 (or Monday March 30 at 15:00 — order depends on position)
+      const unixes = result.map(r => r.unix).sort((a, b) => a - b);
+      expect(unixes).toContain(new Date('2026-03-27T20:00:00Z').getTime() / 1000); // friday
+      expect(unixes).toContain(new Date('2026-03-30T15:00:00Z').getTime() / 1000); // monday
+    });
+
+    it('should be case insensitive: "Monday at 15 UTC"', () => {
+      const result = parseTimesFromMessage('Monday at 15 UTC', fixedNow);
+      expect(result).toHaveLength(1);
+      expect(result[0].unix).toBe(new Date('2026-03-30T15:00:00Z').getTime() / 1000);
+      expect(result[0].discordFormat).toMatch(/^<t:\d+:F>$/);
+    });
+
+    it('should parse abbreviated weekday "wed at 12 utc" (if supported)', () => {
+      // Abbreviated weekday names — may or may not be supported by the parser.
+      // If not supported, this test documents the expectation for future implementation.
+      const result = parseTimesFromMessage('wed at 12 utc', fixedNow);
+      // Wednesday is 6 days after Thursday → April 1, 2026 at 12:00
+      expect(result).toHaveLength(1);
+      expect(result[0].unix).toBe(new Date('2026-04-01T12:00:00Z').getTime() / 1000);
+    });
+  });
 });

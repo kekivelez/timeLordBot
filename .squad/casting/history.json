@@ -1,0 +1,20 @@
+{
+  "universe_usage_history": [
+    {
+      "universe": "Futurama",
+      "assignment_id": "timelordbot-init-2026-03-26",
+      "used_at": "2026-03-26T00:17:00Z"
+    }
+  ],
+  "assignment_cast_snapshots": {
+    "timelordbot-init-2026-03-26": {
+      "universe": "Futurama",
+      "agents": {
+        "lead": "Leela",
+        "backend-dev": "Fry",
+        "tester": "Bender"
+      },
+      "created_at": "2026-03-26T00:17:00Z"
+    }
+  }
+}

@@ -579,6 +579,11 @@ function parseTimeMatch(match, now, type, dateContext = null) {
       0,
       0
     ));
+
+    // Bare weekday same-day: if the time has already passed today, roll to next week
+    if (dateContext.type === 'bare_weekday' && targetDate <= now) {
+      targetDate.setUTCDate(targetDate.getUTCDate() + 7);
+    }
   } else {
     // No date context - use original time-only behavior (today or tomorrow)
     targetDate = new Date(now);

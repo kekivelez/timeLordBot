@@ -729,5 +729,48 @@ describe('timeParser', () => {
       expect(result).toHaveLength(1);
       expect(result[0].unix).toBe(new Date('2026-04-01T12:00:00Z').getTime() / 1000);
     });
+
+    describe('Same weekday resolution (Wednesday now)', () => {
+      // Use Wednesday March 25, 2026 at 15:00 UTC to test same-day weekday edge cases
+      const wedNow = new Date('2026-03-25T15:00:00Z');
+
+      it('should parse "wednesday at 23 utc" → today Wed March 25 (future time)', () => {
+        const result = parseTimesFromMessage('wednesday at 23 utc', wedNow);
+        expect(result).toHaveLength(1);
+        expect(result[0].unix).toBe(new Date('2026-03-25T23:00:00Z').getTime() / 1000);
+      });
+
+      it('should parse "wednesday at 10 utc" → next Wed April 1 (past time)', () => {
+        const result = parseTimesFromMessage('wednesday at 10 utc', wedNow);
+        expect(result).toHaveLength(1);
+        expect(result[0].unix).toBe(new Date('2026-04-01T10:00:00Z').getTime() / 1000);
+      });
+
+      it('should parse "wed at 23 utc" → today Wed March 25 (abbreviated, future time)', () => {
+        const result = parseTimesFromMessage('wed at 23 utc', wedNow);
+        expect(result).toHaveLength(1);
+        expect(result[0].unix).toBe(new Date('2026-03-25T23:00:00Z').getTime() / 1000);
+      });
+
+      it('should parse "wed at 10 utc" → next Wed April 1 (abbreviated, past time)', () => {
+        const result = parseTimesFromMessage('wed at 10 utc', wedNow);
+        expect(result).toHaveLength(1);
+        expect(result[0].unix).toBe(new Date('2026-04-01T10:00:00Z').getTime() / 1000);
+      });
+
+      it('should handle bare weekday as date context with past time: "wednesday meeting at 1 utc"', () => {
+        const result = parseTimesFromMessage('wednesday meeting at 1 utc', wedNow);
+        expect(result).toHaveLength(1);
+        // 1:00 UTC has passed (now is 15:00) → next Wednesday April 1
+        expect(result[0].unix).toBe(new Date('2026-04-01T01:00:00Z').getTime() / 1000);
+      });
+
+      it('should handle bare weekday as date context with future time: "wednesday meeting at 23 utc"', () => {
+        const result = parseTimesFromMessage('wednesday meeting at 23 utc', wedNow);
+        expect(result).toHaveLength(1);
+        // 23:00 UTC hasn't passed (now is 15:00) → today March 25
+        expect(result[0].unix).toBe(new Date('2026-03-25T23:00:00Z').getTime() / 1000);
+      });
+    });
   });
 });

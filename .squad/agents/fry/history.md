@@ -132,3 +132,26 @@
 - Pattern ordering is CRITICAL: date+time must come before time-only to prevent the time portion from being matched independently
 - Different date formats need different inference rules: explicit dates use year rollover, relative dates like "tomorrow" are straightforward
 - "today at X" should NOT apply smart inference — users who say "today" mean today, even if the time passed
+
+### Bare Weekday Parsing Support (2026-03-26)
+
+**Build Status:** SUCCESS — All 91 tests passing (81 existing + 10 new bare weekday tests)
+
+**Bug fixed:** "monday at 15 utc" was being ignored as a date context — parser only recognized "next monday" but not bare "monday". The weekday was silently dropped, causing "monday at 15 utc" to resolve using smart tomorrow inference instead of the correct Monday.
+
+**Changes to src/timeParser.js:**
+- Added `bare_weekday` date context pattern with negative lookbehind to avoid conflicting with `next_weekday`
+- Added `bare_weekday_time` date+time combo pattern (e.g., "monday at 15 utc", "wednesday 14:30 utc")
+- Supports both full names (monday-sunday) and abbreviations (mon-sun)
+- Supports optional "at" keyword: "monday at 15" and "monday 14:30" both work
+- Logic differs from "next weekday": if today IS the target weekday and time hasn't passed → use today; if time has passed → next week. For other weekdays, find next occurrence (1-6 days ahead).
+
+**Key implementation details:**
+- Negative lookbehind `(?<!\bnext\s)` prevents bare weekday patterns from matching inside "next monday" phrases
+- bare_weekday_time patterns placed AFTER next_weekday_time in dateTimePatterns array so "next" prefix takes priority
+- bare_weekday date context placed AFTER next_weekday in dateContextPatterns for same reason
+
+**Coordination with Bender:**
+- Bender added 10 comprehensive test cases covering edge cases (same-day with past/future times, abbreviations, multiple weekdays, case insensitivity)
+- All tests passing without modification; implementation aligned perfectly with test expectations
+- Zero regression: all 81 existing tests maintain 100% pass rate

@@ -166,3 +166,49 @@
 - Zero test failures after Fry's final date context propagation fix
 - Test suite now provides comprehensive regression protection
 - Ready for production deployment
+
+### 2026-03-26: Bare weekday parsing test suite added
+
+**Feature Under Test:** Bare weekday names as date context (e.g., "monday at 15 utc" without the "next" keyword). Fry implementing in parallel.
+
+**New Test Cases Added (10 tests):**
+1. **Forward weekday resolution:** "monday at 15 utc" → March 30, "tuesday at 10 utc" → March 31, "friday at 20 utc" → March 27 (tomorrow), "sunday at 9 utc" → March 29
+2. **Same-day edge cases:** "thursday at 12 utc" → April 2 (time already passed, rolls to next week), "thursday at 18 utc" → March 26 (today, time still in future)
+3. **HH:MM format:** "wednesday 14:30 utc" → April 1
+4. **Multiple bare weekdays in one message:** "monday at 15 utc and friday at 20 utc" → both resolved
+5. **Case insensitivity:** "Monday at 15 UTC" (mixed case) → works same as lowercase
+6. **Abbreviated weekday:** "wed at 12 utc" → April 1 (tests abbreviated names support)
+
+**Key Design Decisions:**
+- Bare weekday semantics: resolve to the nearest future occurrence of that day (same as "next" but without requiring the keyword)
+- Same-day + past time → next week (consistent with existing smart inference)
+- Same-day + future time → today (user intent is clear)
+- Tests use `toContain` for multi-time messages to avoid order dependency
+- Abbreviated weekday test included as aspirational — documents expected behavior
+
+**Test Count:** 91 total (was 81, added 10)
+
+**Status:** Tests written, awaiting Fry's implementation. Expected to fail until bare weekday parsing is added to `src/timeParser.js`.
+### 2026-03-26: Bare weekday parsing test suite validation and completion
+
+**Build Status:** SUCCESS — All 91 tests passing
+
+**Test Validation Results:**
+- 10 new bare weekday tests: ✅ All passing
+- 81 original tests: ✅ All passing (zero regression)
+- Total: 91/91 tests passing
+
+**Tests validated:**
+1. Forward weekday resolution: "monday at 15 utc" → March 30, "friday at 20 utc" → March 27
+2. Same-day edge cases: "thursday at 12 utc" (past) → April 2, "thursday at 18 utc" (future) → March 26
+3. HH:MM format: "wednesday 14:30 utc" → April 1
+4. Multiple bare weekdays in one message: both parsed independently
+5. Case insensitivity: "Monday" works same as "monday"
+6. Abbreviated weekdays: "wed at 12 utc" → April 1
+
+**Coordination with Fry:**
+- Fry's implementation passed all tests without modification
+- Test design expectations perfectly aligned with implementation
+- Pattern priority (next_weekday before bare_weekday) validated
+- Negative lookbehind regex working as designed
+- Ready for production deployment

@@ -155,3 +155,58 @@ Implemented a 5-step hybrid parsing approach:
 - Increased parsing complexity (5-step process vs. simple regex)
 - May need refinement if date context precedence rules change
 - Potential ambiguity in complex multi-date messages
+
+## Bare Weekday Parsing Support
+
+**Date:** 2026-03-26  
+**Author:** Fry (Backend Dev)  
+**Status:** Implemented
+
+### Decision
+
+Bare weekday names (with or without "next") are now valid date contexts. The behavior differs slightly:
+- **"next monday"**: Always 1-7 days ahead, never today (existing behavior, unchanged)
+- **"monday"** (bare): Next occurrence, but if today IS Monday and the time hasn't passed yet, it means today. If the time has passed, it means next Monday.
+
+Abbreviated forms (mon, tue, wed, thu, fri, sat, sun) are also supported.
+
+### Rationale
+
+When someone says "monday at 15 utc" on a Monday at 10:00, they almost certainly mean today. But if it's already 16:00, they'd mean next week. This matches natural language intuition. The "next" prefix explicitly skips today, which is why "next monday" always goes forward.
+
+### Implementation Details
+
+**Changes to src/timeParser.js:**
+- Added `bare_weekday` date context pattern with negative lookbehind `(?<!\bnext\s)` to avoid conflicting with `next_weekday`
+- Added `bare_weekday_time` date+time combo pattern (e.g., "monday at 15 utc", "wednesday 14:30 utc")
+- Supports both full names (monday-sunday) and abbreviations (mon-sun)
+- Supports optional "at" keyword: "monday at 15" and "monday 14:30" both work
+
+**Pattern Priority:**
+- bare_weekday_time patterns placed AFTER next_weekday_time in dateTimePatterns array so "next" prefix takes priority
+- bare_weekday date context placed AFTER next_weekday in dateContextPatterns for same reason
+- Negative lookbehind `(?<!\bnext\s)` prevents bare weekday patterns from matching inside "next monday" phrases
+
+### Test Coverage
+
+**Build Status:** SUCCESS — All 91 tests passing (81 existing + 10 new bare weekday tests)
+
+- Forward weekday resolution: "monday at 15 utc" → March 30, "friday at 20 utc" → March 27
+- Same-day edge cases: "thursday at 12 utc" (past time) → April 2 (next week)
+- HH:MM format: "wednesday 14:30 utc" → works correctly
+- Multiple bare weekdays in one message: both resolved independently
+- Case insensitivity: "Monday" mixed case works same as lowercase
+- Abbreviated weekdays: "wed at 12 utc" → April 1
+
+### Trade-offs
+
+**Pros:**
+- Natural user input without "next" prefix
+- Smart same-day detection improves UX
+- Backward compatible: "next monday" behavior unchanged
+- Comprehensive test coverage
+
+**Cons:**
+- Adds regex complexity with negative lookbehind
+- Same-day logic requires careful reasoning
+- Pattern ordering is critical and fragile
